@@ -40,19 +40,19 @@
   .tabs{display:flex;gap:6px;overflow-x:auto;background:var(--navy2);padding:8px 10px;position:sticky;top:56px;z-index:19;}
   .tab-btn{white-space:nowrap;border:none;background:transparent;color:#B9C4D6;padding:7px 13px;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;}
   .tab-btn.active{background:var(--amber);color:var(--navy);}
-  .content{max-width:640px;margin:0 auto;padding:16px;}
+  .content{max-width:680px;margin:0 auto;padding:16px;}
   .ws-card{margin-bottom:12px;}
   .ws-head{width:100%;background:none;border:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:0;text-align:right;}
   .badge{font-size:11.5px;padding:4px 10px;border-radius:999px;font-weight:700;}
   .muted{color:var(--muted);font-size:12.5px;}
   .divider{border-top:1px solid var(--line);margin:12px 0;padding-top:12px;}
   .stat-box{background:#F0EEE7;border-radius:10px;padding:8px;text-align:center;}
-  .row-item{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #F1EEE6;font-size:13.5px;}
+  .row-item{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #F1EEE6;font-size:13.5px;gap:8px;}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
   .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
   .section-title{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;margin-bottom:8px;}
-  .photo-thumb{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);}
-  .worker-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #F1EEE6;}
+  .photo-thumb{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer;}
+  .worker-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #F1EEE6;gap:8px;flex-wrap:wrap;}
   .toggle-group{display:flex;gap:4px;}
   .toggle-btn{border:1px solid var(--line);background:#fff;padding:5px 10px;border-radius:8px;font-size:12px;cursor:pointer;}
   .toggle-btn.on-present{background:var(--successBg);color:var(--success);border-color:var(--success);}
@@ -61,6 +61,14 @@
   .err{color:var(--danger);font-size:13px;margin:6px 0;display:flex;align-items:center;gap:5px;}
   .spinner{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--navy);color:var(--amber);font-size:32px;}
   .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:99;box-shadow:0 4px 14px rgba(0,0,0,.3);}
+  .modal-overlay{position:fixed;inset:0;background:rgba(21,34,56,.6);z-index:50;display:flex;align-items:flex-end;justify-content:center;}
+  .modal-box{background:#fff;width:100%;max-width:640px;max-height:85vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:16px;}
+  .modal-close{float:left;background:none;border:none;font-size:18px;cursor:pointer;color:var(--muted);}
+  .cat-supplier{margin-bottom:14px;}
+  .cat-item-row{display:flex;justify-content:space-between;padding:8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer;}
+  .cat-item-row:active{background:#F5F3EE;}
+  .banner{background:#FFF6DC;border:1px solid var(--amber);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13.5px;}
+  .history-item{font-size:12.5px;color:var(--muted);padding:4px 0;border-bottom:1px dashed var(--line);}
 </style>
 </head>
 <body>
@@ -70,82 +78,66 @@
 // ============ إعدادات الاتصال بقاعدة البيانات ============
 const SB_URL = "https://hrkcdlessgzwazuwyovo.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhya2NkbGVzc2d6d2F6dXd5b3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY0NjgzODIsImV4cCI6MjEwMjA0NDM4Mn0.hufFZtN1XIxWlhYCNSnnsMF2xpIjc5-JS0iW3USzVxY";
+const CURRENCIES = ["SYP", "USD"];
+const CUR_LABEL = { SYP: "ل.س", USD: "$" };
 
 async function sb(path, opts = {}) {
-  const headers = Object.assign({
-    "apikey": SB_KEY,
-    "Authorization": "Bearer " + SB_KEY,
-    "Content-Type": "application/json",
-  }, opts.headers || {});
+  const headers = Object.assign({ apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" }, opts.headers || {});
   const res = await fetch(`${SB_URL}/rest/v1/${path}`, { ...opts, headers });
-  if (!res.ok) { throw new Error(await res.text()); }
+  if (!res.ok) throw new Error(await res.text());
   if (res.status === 204) return null;
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
-async function sbInsert(table, body) {
-  return sb(table, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
-}
-async function sbUpdate(table, id, body) {
-  return sb(`${table}?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
-}
-async function sbDelete(table, id) {
-  return sb(`${table}?id=eq.${id}`, { method: "DELETE" });
-}
-async function uploadPhoto(workshopId, file) {
-  const path = `${State.account.id}/${workshopId}/${Date.now()}_${file.name.replace(/\s+/g, "_")}`;
+const sbInsert = (t, b) => sb(t, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(b) });
+const sbUpdate = (t, id, b) => sb(`${t}?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(b) });
+const sbDelete = (t, id) => sb(`${t}?id=eq.${id}`, { method: "DELETE" });
+
+async function uploadToStorage(folder, file) {
+  const path = `${folder}/${State.account.id}/${Date.now()}_${file.name.replace(/\s+/g, "_")}`;
   const res = await fetch(`${SB_URL}/storage/v1/object/invoices/${path}`, {
     method: "POST",
     headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": file.type || "application/octet-stream" },
     body: file,
   });
   if (!res.ok) throw new Error(await res.text());
-  await sbInsert("invoice_photos", { workshop_id: workshopId, storage_path: path });
+  return path;
 }
 function photoUrl(path) { return `${SB_URL}/storage/v1/object/public/invoices/${path}`; }
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const todayISO = () => new Date().toISOString().slice(0, 10);
-function toast(msg) {
-  const t = document.createElement("div");
-  t.className = "toast"; t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 2200);
-}
+const nowISO = () => new Date().toISOString();
+function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
+function escapeHtml(s) { return (s ?? "").toString().replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])); }
+function fmtDT(iso) { const d = new Date(iso); return d.toLocaleDateString("ar") + " " + d.toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" }); }
+function wsLabel(w) { return (w.client_name && w.client_name.trim()) || w.name; }
 
 // ============ الحالة العامة ============
 const State = {
-  account: null,
-  activeTab: "workshops",
-  workshops: [], suppliers: [], workers: [], journal: [],
+  account: null, activeTab: "workshops",
+  workshops: [], suppliers: [], workers: [], journal: [], expenses: [], salaryPayments: [],
   expandedWorkshop: null, statsPeriod: 7,
 };
 
 async function loadAll() {
   const acc = State.account.id;
-  const [w, s, wk, j] = await Promise.all([
-    sb(`workshops?account_id=eq.${acc}&select=*,items(*),payments(*),returns(*),invoice_photos(*)&order=created_at.desc`),
+  const [w, s, wk, j, ex, sp] = await Promise.all([
+    sb(`workshops?account_id=eq.${acc}&select=*,items(*),payments(*),returns(*),invoice_photos(*),labor_fees(*),workshop_status_log(*)&order=created_at.desc`),
     sb(`suppliers?account_id=eq.${acc}&select=*,supplier_items(*)&order=created_at.desc`),
     sb(`workers?account_id=eq.${acc}&order=created_at.desc`),
-    sb(`journal_entries?account_id=eq.${acc}&select=*,workers(name),workshops(name)&order=entry_date.desc`),
+    sb(`journal_entries?account_id=eq.${acc}&select=*,workers(name),workshops(name,client_name)&order=entry_date.desc`),
+    sb(`expenses?account_id=eq.${acc}&select=*,workshops(name,client_name)&order=expense_date.desc`),
+    sb(`salary_payments?account_id=eq.${acc}&order=pay_date.desc`),
   ]);
-  State.workshops = w || []; State.suppliers = s || []; State.workers = wk || []; State.journal = j || [];
+  State.workshops = w || []; State.suppliers = s || []; State.workers = wk || [];
+  State.journal = j || []; State.expenses = ex || []; State.salaryPayments = sp || [];
 }
+async function rememberAccount(acc) { try { await window.storage.set("remembered-account", JSON.stringify(acc), false); } catch {} }
+async function forgetAccount() { try { await window.storage.delete("remembered-account", false); } catch {} }
+async function getRememberedAccount() { try { const r = await window.storage.get("remembered-account", false); return r ? JSON.parse(r.value) : null; } catch { return null; } }
 
-// ============ التخزين المحلي لتذكر الدخول (خاص بهالجهاز فقط) ============
-async function rememberAccount(acc) {
-  try { await window.storage.set("remembered-account", JSON.stringify(acc), false); } catch {}
-}
-async function forgetAccount() {
-  try { await window.storage.delete("remembered-account", false); } catch {}
-}
-async function getRememberedAccount() {
-  try { const r = await window.storage.get("remembered-account", false); return r ? JSON.parse(r.value) : null; } catch { return null; }
-}
-
-// ============ عرض التطبيق ============
 const app = document.getElementById("app");
-
 async function boot() {
   const remembered = await getRememberedAccount();
   if (remembered) {
@@ -169,21 +161,15 @@ function renderLogin(err) {
       ${loginMode === "login" ? loginForm() : registerForm()}
       ${err ? `<div class="err">⚠️ ${err}</div>` : ""}
     </div>
-    <button class="link" style="margin-top:16px;" id="toggleMode">
-      ${loginMode === "login" ? "ورشة جديدة؟ سجل حساب" : "عندك حساب؟ سجل دخول"}
-    </button>
+    <button class="link" style="margin-top:16px;" id="toggleMode">${loginMode === "login" ? "ورشة جديدة؟ سجل حساب" : "عندك حساب؟ سجل دخول"}</button>
   </div>`;
   document.getElementById("toggleMode").onclick = () => { loginMode = loginMode === "login" ? "register" : "login"; renderLogin(); };
-  if (loginMode === "login") bindLoginForm(); else bindRegisterForm();
+  loginMode === "login" ? bindLoginForm() : bindRegisterForm();
 }
 function loginForm() {
-  return `
-    <label class="field"><span class="field-label">اسم المستخدم</span>
-      <input class="input" id="username" placeholder="مثلاً: ASH_AbuAhmad" dir="ltr"></label>
-    <label class="field"><span class="field-label">كلمة السر</span>
-      <input class="input" id="password" type="password" dir="ltr"></label>
-    <label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-bottom:14px;">
-      <input type="checkbox" id="remember" checked> تذكرني على هالجهاز</label>
+  return `<label class="field"><span class="field-label">اسم المستخدم</span><input class="input" id="username" dir="ltr"></label>
+    <label class="field"><span class="field-label">كلمة السر</span><input class="input" id="password" type="password" dir="ltr"></label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-bottom:14px;"><input type="checkbox" id="remember" checked> تذكرني على هالجهاز</label>
     <button class="btn btn-amber w-full" id="loginBtn">دخول</button>`;
 }
 function bindLoginForm() {
@@ -198,19 +184,14 @@ function bindLoginForm() {
       State.account = rows[0];
       if (remember) await rememberAccount(rows[0]);
       app.innerHTML = `<div class="spinner">⚡</div>`;
-      await loadAll();
-      renderApp();
-    } catch (e) { renderLogin("صار خطأ بالاتصال، جرب كمان مرة"); }
+      await loadAll(); renderApp();
+    } catch { renderLogin("صار خطأ بالاتصال، جرب كمان مرة"); }
   };
 }
 function registerForm() {
-  return `
-    <label class="field"><span class="field-label">اسم المستخدم (بالإنجليزي، بدون مسافات)</span>
-      <input class="input" id="rUsername" placeholder="مثلاً: ASH_AbuAhmad" dir="ltr"></label>
-    <label class="field"><span class="field-label">اسم الورشة (يظهر بالتطبيق)</span>
-      <input class="input" id="rDisplay" placeholder="ورشة أبو أحمد"></label>
-    <label class="field"><span class="field-label">كلمة السر</span>
-      <input class="input" id="rPassword" type="password" dir="ltr"></label>
+  return `<label class="field"><span class="field-label">اسم المستخدم (بالإنجليزي)</span><input class="input" id="rUsername" dir="ltr"></label>
+    <label class="field"><span class="field-label">اسم الورشة</span><input class="input" id="rDisplay"></label>
+    <label class="field"><span class="field-label">كلمة السر</span><input class="input" id="rPassword" type="password" dir="ltr"></label>
     <button class="btn btn-amber w-full" id="registerBtn">إنشاء الحساب</button>`;
 }
 function bindRegisterForm() {
@@ -221,85 +202,76 @@ function bindRegisterForm() {
     if (!username || !password) return renderLogin("عبي كل الحقول");
     try {
       const exists = await sb(`accounts?username=eq.${encodeURIComponent(username)}&select=id`);
-      if (exists && exists.length) return renderLogin("اسم المستخدم هاد مستخدم، جرب اسم تاني");
+      if (exists && exists.length) return renderLogin("اسم المستخدم مستخدم، جرب اسم تاني");
       const created = await sbInsert("accounts", { username, password, display_name: display_name || username });
       State.account = created[0];
       await rememberAccount(created[0]);
       app.innerHTML = `<div class="spinner">⚡</div>`;
-      await loadAll();
-      renderApp();
-    } catch (e) { renderLogin("صار خطأ بإنشاء الحساب"); }
+      await loadAll(); renderApp();
+    } catch { renderLogin("صار خطأ بإنشاء الحساب"); }
   };
 }
 
 // ---------- التطبيق الرئيسي ----------
 const TABS = [
-  { id: "workshops", label: "الورشات" },
-  { id: "suppliers", label: "الموردين" },
-  { id: "workers", label: "العمال" },
-  { id: "journal", label: "دفتر اليومية" },
-  { id: "stats", label: "الإحصائيات" },
-  { id: "settings", label: "الإعدادات" },
+  { id: "workshops", label: "الورشات" }, { id: "suppliers", label: "الموردين" },
+  { id: "workers", label: "العمال" }, { id: "journal", label: "دفتر اليومية" },
+  { id: "salaries", label: "الرواتب" }, { id: "expenses", label: "المصاريف" },
+  { id: "stats", label: "الإحصائيات" }, { id: "settings", label: "الإعدادات" },
 ];
-
 function renderApp() {
   app.innerHTML = `
-    <div class="topbar">
-      <div>⚡ <b>${escapeHtml(State.account.display_name || State.account.username)}</b></div>
-      <button class="link" id="logoutBtn" style="color:#B9C4D6;text-decoration:none;">خروج ⏻</button>
-    </div>
-    <div class="tabs">
-      ${TABS.map(t => `<button class="tab-btn ${State.activeTab === t.id ? "active" : ""}" data-tab="${t.id}">${t.label}</button>`).join("")}
-    </div>
-    <div class="content" id="tabContent"></div>
-  `;
+    <div class="topbar"><div>⚡ <b>${escapeHtml(State.account.display_name || State.account.username)}</b></div>
+      <button class="link" id="logoutBtn" style="color:#B9C4D6;text-decoration:none;">خروج ⏻</button></div>
+    <div class="tabs">${TABS.map(t => `<button class="tab-btn ${State.activeTab === t.id ? "active" : ""}" data-tab="${t.id}">${t.label}</button>`).join("")}</div>
+    <div class="content" id="tabContent"></div>`;
   document.getElementById("logoutBtn").onclick = async () => { await forgetAccount(); State.account = null; renderLogin(); };
   document.querySelectorAll(".tab-btn").forEach(b => b.onclick = () => { State.activeTab = b.dataset.tab; renderApp(); });
   renderTab();
 }
-
 function renderTab() {
   const c = document.getElementById("tabContent");
-  if (State.activeTab === "workshops") return renderWorkshopsTab(c);
-  if (State.activeTab === "suppliers") return renderSuppliersTab(c);
-  if (State.activeTab === "workers") return renderWorkersTab(c);
-  if (State.activeTab === "journal") return renderJournalTab(c);
-  if (State.activeTab === "stats") return renderStatsTab(c);
-  if (State.activeTab === "settings") return renderSettingsTab(c);
+  const fns = { workshops: renderWorkshopsTab, suppliers: renderSuppliersTab, workers: renderWorkersTab, journal: renderJournalTab, salaries: renderSalariesTab, expenses: renderExpensesTab, stats: renderStatsTab, settings: renderSettingsTab };
+  fns[State.activeTab](c);
 }
-function escapeHtml(s) { return (s ?? "").toString().replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])); }
 async function withRefresh(fn) { await fn(); await loadAll(); renderTab(); }
 
-// ---------- تبويب الورشات ----------
+// ============ تبويب الورشات ============
 let newWorkshopOpen = false;
-function statusColors(s) {
-  if (s === "جاري") return "background:#FFF6DC;color:var(--amberDark);";
-  if (s === "مكتمل") return "background:var(--successBg);color:var(--success);";
-  return "background:#F1F1F1;color:var(--muted);";
-}
+let catalogModalWorkshopId = null;
+let statusEditWorkshopId = null;
+
+function statusColors(s) { if (s === "جاري") return "background:#FFF6DC;color:var(--amberDark);"; if (s === "مكتمل") return "background:var(--successBg);color:var(--success);"; return "background:#F1F1F1;color:var(--muted);"; }
+
 function renderWorkshopsTab(c) {
   c.innerHTML = `
     ${newWorkshopOpen ? newWorkshopForm() : `<button class="btn btn-amber" id="openNewWs">+ ورشة جديدة</button>`}
     <div style="margin-top:14px;">
       ${State.workshops.length === 0 ? `<div class="empty">ما في ورشات مسجلة بعد. ضيف أول ورشة!</div>` : ""}
       ${State.workshops.map(w => workshopCard(w)).join("")}
-    </div>`;
+    </div>
+    <div id="catalogModalRoot"></div>`;
   if (!newWorkshopOpen) document.getElementById("openNewWs").onclick = () => { newWorkshopOpen = true; renderTab(); };
   else bindNewWorkshopForm();
-  document.querySelectorAll(".ws-head").forEach(h => h.onclick = () => {
-    const id = h.dataset.id;
-    State.expandedWorkshop = State.expandedWorkshop === id ? null : id;
-    renderTab();
-  });
+  document.querySelectorAll(".ws-head").forEach(h => h.onclick = () => { const id = h.dataset.id; State.expandedWorkshop = State.expandedWorkshop === id ? null : id; statusEditWorkshopId = null; renderTab(); });
   if (State.expandedWorkshop) bindWorkshopDetail(State.expandedWorkshop);
+  if (catalogModalWorkshopId) renderCatalogModal(catalogModalWorkshopId);
 }
+
 function newWorkshopForm() {
   return `<div class="card">
     <label class="field"><span class="field-label">اسم الورشة / المشروع</span><input class="input" id="wsName" placeholder="مثلاً: شقة أبو خالد - المزة"></label>
     <label class="field"><span class="field-label">اسم الزبون</span><input class="input" id="wsClient"></label>
+    <div class="grid2">
+      <label class="field"><span class="field-label">جوال 1</span><input class="input" id="wsPhone1" dir="ltr"></label>
+      <label class="field"><span class="field-label">جوال 2 (اختياري)</span><input class="input" id="wsPhone2" dir="ltr"></label>
+    </div>
     <label class="field"><span class="field-label">العنوان</span><input class="input" id="wsAddress"></label>
-    <label class="field"><span class="field-label">الحالة</span>
-      <select class="input" id="wsStatus"><option>جاري</option><option>مكتمل</option><option>متوقف</option></select></label>
+    <div class="grid2">
+      <label class="field"><span class="field-label">الحالة</span>
+        <select class="input" id="wsStatus"><option>جاري</option><option>متوقف</option><option>مكتمل</option></select></label>
+      <label class="field"><span class="field-label">سبب الحالة (اختياري)</span><input class="input" id="wsStatusNote" placeholder="مثلاً: بانتظار الدهان"></label>
+    </div>
     <div class="row"><button class="btn btn-amber" id="wsSave">حفظ</button><button class="btn btn-ghost" id="wsCancel">إلغاء</button></div>
   </div>`;
 }
@@ -308,235 +280,373 @@ function bindNewWorkshopForm() {
   document.getElementById("wsSave").onclick = async () => {
     const name = document.getElementById("wsName").value.trim();
     if (!name) return;
+    const status = document.getElementById("wsStatus").value;
+    const status_note = document.getElementById("wsStatusNote").value.trim();
     const body = {
       account_id: State.account.id, name,
       client_name: document.getElementById("wsClient").value.trim(),
+      client_phone1: document.getElementById("wsPhone1").value.trim(),
+      client_phone2: document.getElementById("wsPhone2").value.trim(),
       address: document.getElementById("wsAddress").value.trim(),
-      status: document.getElementById("wsStatus").value,
+      status, status_note,
     };
-    await withRefresh(() => sbInsert("workshops", body));
-    newWorkshopOpen = false; renderTab();
+    const created = await sbInsert("workshops", body);
+    await sbInsert("workshop_status_log", { workshop_id: created[0].id, status, note: status_note });
+    newWorkshopOpen = false;
+    await loadAll(); renderTab();
     toast("تمت إضافة الورشة");
   };
 }
+
 function calcTotals(w) {
-  const cost = (w.items || []).reduce((s, i) => s + Number(i.qty) * Number(i.unit_price || 0), 0);
-  const paid = (w.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
-  return { cost, paid, balance: cost - paid };
+  const cost = { SYP: 0, USD: 0 }, paid = { SYP: 0, USD: 0 };
+  (w.items || []).forEach(i => { cost[i.currency || "SYP"] += Number(i.qty) * Number(i.unit_price || 0); });
+  (w.labor_fees || []).forEach(f => { cost[f.currency || "SYP"] += Number(f.amount || 0); });
+  (w.payments || []).forEach(p => { paid[p.currency || "SYP"] += Number(p.amount || 0); });
+  const balance = { SYP: cost.SYP - paid.SYP, USD: cost.USD - paid.USD };
+  return { cost, paid, balance };
 }
+function curLine(obj, colorFn) {
+  return CURRENCIES.filter(c => obj[c] !== 0).map(c => `<span style="${colorFn ? colorFn(obj[c]) : ""}">${obj[c].toLocaleString()} ${CUR_LABEL[c]}</span>`).join(" + ") || "0";
+}
+
 function workshopCard(w) {
   const { cost, paid, balance } = calcTotals(w);
   const open = State.expandedWorkshop === w.id;
   return `<div class="card ws-card">
     <button class="ws-head" data-id="${w.id}">
-      <div>
-        <div style="font-weight:800;">${escapeHtml(w.name)}</div>
-        <div class="muted">${escapeHtml(w.client_name || "")} ${w.address ? "· " + escapeHtml(w.address) : ""}</div>
-      </div>
-      <div class="row" style="gap:6px;">
-        <span class="badge" style="${statusColors(w.status)}">${w.status}</span>
-        <span>${open ? "▲" : "▼"}</span>
-      </div>
+      <div><div style="font-weight:800;">${escapeHtml(w.name)}</div>
+        <div class="muted">${escapeHtml(w.client_name || "")} ${w.address ? "· " + escapeHtml(w.address) : ""}</div></div>
+      <div class="row" style="gap:6px;"><span class="badge" style="${statusColors(w.status)}">${w.status}</span><span>${open ? "▲" : "▼"}</span></div>
     </button>
     ${open ? workshopDetail(w, cost, paid, balance) : ""}
   </div>`;
 }
+
 function workshopDetail(w, cost, paid, balance) {
+  const editingStatus = statusEditWorkshopId === w.id;
   return `<div class="divider">
-    <div class="grid3" style="margin-bottom:14px;">
-      <div class="stat-box"><div class="muted">الكلفة</div><div style="font-weight:800;">${cost.toLocaleString()}</div></div>
-      <div class="stat-box" style="background:var(--successBg);"><div class="muted">مدفوع</div><div style="font-weight:800;color:var(--success);">${paid.toLocaleString()}</div></div>
-      <div class="stat-box" style="background:${balance > 0 ? "var(--dangerBg)" : "var(--successBg)"};"><div class="muted">الباقي</div><div style="font-weight:800;color:${balance > 0 ? "var(--danger)" : "var(--success)"};">${balance.toLocaleString()}</div></div>
+    <div class="row" style="margin-bottom:10px;">
+      ${(w.client_phone1 || w.client_phone2) ? `<span class="muted">☎ ${escapeHtml(w.client_phone1 || "")} ${w.client_phone2 ? "· " + escapeHtml(w.client_phone2) : ""}</span>` : ""}
     </div>
+
+    <div class="grid3" style="margin-bottom:6px;">
+      <div class="stat-box"><div class="muted">الكلفة</div><div style="font-weight:800;font-size:13px;">${curLine(cost)}</div></div>
+      <div class="stat-box" style="background:var(--successBg);"><div class="muted">مدفوع</div><div style="font-weight:800;font-size:13px;color:var(--success);">${curLine(paid)}</div></div>
+      <div class="stat-box" style="background:${(balance.SYP > 0 || balance.USD > 0) ? "var(--dangerBg)" : "var(--successBg)"};"><div class="muted">الباقي</div><div style="font-weight:800;font-size:13px;color:${(balance.SYP > 0 || balance.USD > 0) ? "var(--danger)" : "var(--success)"};">${curLine(balance)}</div></div>
+    </div>
+
+    <div class="row" style="margin:10px 0;">
+      <button class="btn btn-sm btn-ghost" data-print-order="${w.id}">🖨 طباعة طلبية للمورد</button>
+      <button class="btn btn-sm btn-ghost" data-print-invoice="${w.id}">🧾 فاتورة الزبون</button>
+    </div>
+
+    <div class="section-title">📌 حالة الورشة</div>
+    ${!editingStatus ? `<div class="row" style="margin-bottom:10px;">
+        <span class="badge" style="${statusColors(w.status)}">${w.status}</span>
+        ${w.status_note ? `<span class="muted">- ${escapeHtml(w.status_note)}</span>` : ""}
+        <button class="btn btn-sm btn-ghost" data-edit-status="${w.id}">تغيير</button>
+      </div>` : `<div class="card" style="margin-bottom:10px;">
+        <select class="input" id="statusSel" style="margin-bottom:8px;">
+          <option ${w.status === "جاري" ? "selected" : ""}>جاري</option>
+          <option ${w.status === "متوقف" ? "selected" : ""}>متوقف</option>
+          <option ${w.status === "مكتمل" ? "selected" : ""}>مكتمل</option>
+        </select>
+        <input class="input" id="statusNoteInput" placeholder="سبب (اختياري)" value="${escapeHtml(w.status_note || "")}" style="margin-bottom:8px;">
+        <div class="row"><button class="btn btn-sm btn-amber" id="saveStatusBtn">حفظ</button><button class="btn btn-sm btn-ghost" id="cancelStatusBtn">إلغاء</button></div>
+      </div>`}
+    ${(w.workshop_status_log || []).length ? `<details style="margin-bottom:10px;"><summary class="muted" style="cursor:pointer;">سجل تغييرات الحالة</summary>
+      ${w.workshop_status_log.slice().sort((a,b)=>a.changed_at<b.changed_at?1:-1).map(h => `<div class="history-item">${fmtDT(h.changed_at)} - ${h.status}${h.note ? " (" + escapeHtml(h.note) + ")" : ""}</div>`).join("")}
+      </details>` : ""}
 
     <div class="section-title">📦 الأغراض</div>
     ${(w.items || []).map(i => `<div class="row-item">
       <div><b>${escapeHtml(i.name)}</b> <span class="muted">× ${i.qty}</span><br>
-        <span class="muted">${escapeHtml(i.source || "")} · ${Number(i.unit_price || 0).toLocaleString()} للوحدة</span></div>
+        <span class="muted">${escapeHtml(i.source || "")} · ${Number(i.unit_price || 0).toLocaleString()} ${CUR_LABEL[i.currency || "SYP"]} للوحدة</span></div>
       <div class="row">
         <button class="btn btn-sm" data-toggle-item="${i.id}" data-paid="${i.paid}" style="${i.paid ? "background:var(--successBg);color:var(--success);" : "background:var(--dangerBg);color:var(--danger);"}">${i.paid ? "مدفوع" : "غير مدفوع"}</button>
         <button class="btn btn-sm btn-danger" data-del-item="${i.id}">✕</button>
       </div></div>`).join("")}
     <div class="row" style="margin-top:8px;">
-      <select class="input" id="itemFromCatalog" style="flex:1;min-width:120px;"><option value="">— اختر من كتالوج مورد (اختياري) —</option>
-        ${State.suppliers.flatMap(s => (s.supplier_items || []).map(si => `<option value="${si.id}" data-name="${escapeHtml(si.name)}" data-price="${si.default_price}">${escapeHtml(s.name)} - ${escapeHtml(si.name)} (متوفر ${si.qty})</option>`)).join("")}
-      </select>
+      <button class="btn btn-sm btn-ghost" data-open-catalog="${w.id}">📋 اختر من كتالوج مورد</button>
     </div>
     <div class="row" style="margin-top:6px;">
       <input class="input" id="itemName" placeholder="اسم الغرض" style="flex:1;min-width:100px;">
-      <input type="number" class="input" id="itemQty" placeholder="عدد" value="1" style="width:64px;">
-      <input type="number" class="input" id="itemPrice" placeholder="سعر الوحدة" style="width:96px;">
-      <select class="input" id="itemSource" style="width:120px;"><option>من الورشة</option><option>الزبون جاب</option><option>من المورد</option></select>
+      <input type="number" class="input" id="itemQty" placeholder="عدد" value="1" style="width:60px;">
+      <input type="number" class="input" id="itemPrice" placeholder="سعر الوحدة" style="width:90px;">
+      <select class="input" id="itemCurrency" style="width:70px;">${CURRENCIES.map(c => `<option value="${c}">${CUR_LABEL[c]}</option>`).join("")}</select>
+      <select class="input" id="itemSource" style="width:110px;"><option>من الورشة</option><option>الزبون جاب</option><option>من المورد</option></select>
       <button class="btn btn-ghost" id="addItemBtn">+</button>
     </div>
 
+    <div class="section-title" style="margin-top:16px;">🔧 أجرة العمل / الخدمة</div>
+    ${(w.labor_fees || []).map(f => `<div class="row-item"><div>${Number(f.amount).toLocaleString()} ${CUR_LABEL[f.currency || "SYP"]} <span class="muted">· ${f.fee_date}</span> ${f.note ? "- " + escapeHtml(f.note) : ""}</div>
+      <button class="btn btn-sm btn-danger" data-del-fee="${f.id}">✕</button></div>`).join("")}
+    <div class="row" style="margin-top:6px;">
+      <input type="number" class="input" id="feeAmount" placeholder="المبلغ" style="width:100px;">
+      <select class="input" id="feeCurrency" style="width:70px;">${CURRENCIES.map(c => `<option value="${c}">${CUR_LABEL[c]}</option>`).join("")}</select>
+      <input class="input" id="feeNote" placeholder="ملاحظة" style="flex:1;min-width:90px;">
+      <button class="btn btn-ghost" id="addFeeBtn">+</button>
+    </div>
+
     <div class="section-title" style="margin-top:16px;">💵 الدفعات</div>
-    ${(w.payments || []).map(p => `<div class="row-item"><div>${Number(p.amount).toLocaleString()} <span class="muted">· ${p.pay_date}</span> ${p.note ? "- " + escapeHtml(p.note) : ""}</div>
+    ${(w.payments || []).map(p => `<div class="row-item"><div>${Number(p.amount).toLocaleString()} ${CUR_LABEL[p.currency || "SYP"]} <span class="muted">· ${fmtDT(p.paid_at)}</span> ${p.note ? "- " + escapeHtml(p.note) : ""}</div>
       <button class="btn btn-sm btn-danger" data-del-pay="${p.id}">✕</button></div>`).join("")}
     <div class="row" style="margin-top:6px;">
-      <input type="number" class="input" id="payAmount" placeholder="المبلغ" style="width:110px;">
-      <input class="input" id="payNote" placeholder="ملاحظة (اختياري)" style="flex:1;min-width:100px;">
+      <input type="number" class="input" id="payAmount" placeholder="المبلغ" style="width:100px;">
+      <select class="input" id="payCurrency" style="width:70px;">${CURRENCIES.map(c => `<option value="${c}">${CUR_LABEL[c]}</option>`).join("")}</select>
+      <input class="input" id="payNote" placeholder="ملاحظة" style="flex:1;min-width:90px;">
       <button class="btn btn-ghost" id="addPayBtn">+</button>
     </div>
 
     <div class="section-title" style="margin-top:16px;">↩️ المرتجعات</div>
-    ${(w.returns || []).map(r => `<div class="row-item"><div>${escapeHtml(r.item_name)} × ${r.qty} <span class="muted">· ${r.ret_date}</span></div>
+    ${(w.returns || []).map(r => `<div class="row-item"><div>${escapeHtml(r.item_name)} × ${r.qty} <span class="muted">· ${r.ret_date}</span>
+        ${r.extracted_text ? `<br><span class="muted">${escapeHtml(r.extracted_text)}</span>` : ""}
+        ${r.photo_path ? `<br><img class="photo-thumb" src="${photoUrl(r.photo_path)}" onclick="window.open('${photoUrl(r.photo_path)}','_blank')">` : ""}</div>
       <button class="btn btn-sm btn-danger" data-del-ret="${r.id}">✕</button></div>`).join("")}
     <div class="row" style="margin-top:6px;">
-      <input class="input" id="retName" placeholder="اسم الغرض المرتجع" style="flex:1;min-width:100px;">
-      <input type="number" class="input" id="retQty" placeholder="عدد" value="1" style="width:64px;">
+      <input class="input" id="retName" placeholder="اسم الغرض المرتجع" style="flex:1;min-width:90px;">
+      <input type="number" class="input" id="retQty" placeholder="عدد" value="1" style="width:60px;">
+    </div>
+    <div class="row" style="margin-top:6px;">
+      <input class="input" id="retText" placeholder="نص فاتورة المورد (اكتب يدوي)" style="flex:1;min-width:90px;">
+      <input type="file" accept="image/*" id="retPhoto" style="max-width:150px;">
       <button class="btn btn-ghost" id="addRetBtn">+</button>
     </div>
 
     <div class="section-title" style="margin-top:16px;">📷 صور الفواتير</div>
-    <div class="row" style="margin-bottom:8px;">
-      ${(w.invoice_photos || []).map(p => `<img class="photo-thumb" src="${photoUrl(p.storage_path)}" onclick="window.open('${photoUrl(p.storage_path)}','_blank')">`).join("")}
-    </div>
+    <div class="row" style="margin-bottom:8px;">${(w.invoice_photos || []).map(p => `<img class="photo-thumb" src="${photoUrl(p.storage_path)}" onclick="window.open('${photoUrl(p.storage_path)}','_blank')">`).join("")}</div>
     <input type="file" accept="image/*" id="photoInput">
 
     <div style="margin-top:18px;"><button class="btn btn-danger" id="delWsBtn">🗑 حذف الورشة</button></div>
   </div>`;
 }
+
 function bindWorkshopDetail(wsId) {
   const w = State.workshops.find(w => w.id === wsId);
   if (!w) return;
-  const itemFromCatalog = document.getElementById("itemFromCatalog");
-  if (itemFromCatalog) itemFromCatalog.onchange = () => {
-    const opt = itemFromCatalog.selectedOptions[0];
-    if (opt && opt.value) {
-      document.getElementById("itemName").value = opt.dataset.name;
-      document.getElementById("itemPrice").value = opt.dataset.price;
-    }
-  };
+
   document.getElementById("addItemBtn").onclick = async () => {
     const name = document.getElementById("itemName").value.trim();
     if (!name) return;
-    const body = {
-      workshop_id: wsId, name,
-      qty: Number(document.getElementById("itemQty").value || 1),
-      unit_price: Number(document.getElementById("itemPrice").value || 0),
-      source: document.getElementById("itemSource").value,
-    };
+    const body = { workshop_id: wsId, name, qty: Number(document.getElementById("itemQty").value || 1), unit_price: Number(document.getElementById("itemPrice").value || 0), currency: document.getElementById("itemCurrency").value, source: document.getElementById("itemSource").value };
     await withRefresh(() => sbInsert("items", body));
   };
-  document.querySelectorAll("[data-toggle-item]").forEach(b => b.onclick = async () => {
-    await withRefresh(() => sbUpdate("items", b.dataset.toggleItem, { paid: b.dataset.paid !== "true" }));
-  });
+  document.querySelectorAll("[data-toggle-item]").forEach(b => b.onclick = async () => { await withRefresh(() => sbUpdate("items", b.dataset.toggleItem, { paid: b.dataset.paid !== "true" })); });
   document.querySelectorAll("[data-del-item]").forEach(b => b.onclick = async () => { await withRefresh(() => sbDelete("items", b.dataset.delItem)); });
+  document.getElementById("open-catalog-btn-noop");
+  const catBtn = document.querySelector(`[data-open-catalog="${wsId}"]`);
+  if (catBtn) catBtn.onclick = () => { catalogModalWorkshopId = wsId; renderTab(); };
+
+  document.getElementById("addFeeBtn").onclick = async () => {
+    const amount = Number(document.getElementById("feeAmount").value || 0);
+    if (!amount) return;
+    await withRefresh(() => sbInsert("labor_fees", { workshop_id: wsId, amount, currency: document.getElementById("feeCurrency").value, note: document.getElementById("feeNote").value.trim() }));
+  };
+  document.querySelectorAll("[data-del-fee]").forEach(b => b.onclick = async () => { await withRefresh(() => sbDelete("labor_fees", b.dataset.delFee)); });
 
   document.getElementById("addPayBtn").onclick = async () => {
     const amount = Number(document.getElementById("payAmount").value || 0);
     if (!amount) return;
-    await withRefresh(() => sbInsert("payments", { workshop_id: wsId, amount, note: document.getElementById("payNote").value.trim() }));
+    await withRefresh(() => sbInsert("payments", { workshop_id: wsId, amount, currency: document.getElementById("payCurrency").value, note: document.getElementById("payNote").value.trim(), paid_at: nowISO() }));
   };
   document.querySelectorAll("[data-del-pay]").forEach(b => b.onclick = async () => { await withRefresh(() => sbDelete("payments", b.dataset.delPay)); });
 
   document.getElementById("addRetBtn").onclick = async () => {
     const item_name = document.getElementById("retName").value.trim();
     if (!item_name) return;
-    await withRefresh(() => sbInsert("returns", { workshop_id: wsId, item_name, qty: Number(document.getElementById("retQty").value || 1) }));
+    const file = document.getElementById("retPhoto").files[0];
+    let photo_path = null;
+    if (file) { toast("عم يرفع الصورة..."); try { photo_path = await uploadToStorage("returns", file); } catch { toast("فشل رفع الصورة"); } }
+    await withRefresh(() => sbInsert("returns", { workshop_id: wsId, item_name, qty: Number(document.getElementById("retQty").value || 1), extracted_text: document.getElementById("retText").value.trim(), photo_path }));
   };
   document.querySelectorAll("[data-del-ret]").forEach(b => b.onclick = async () => { await withRefresh(() => sbDelete("returns", b.dataset.delRet)); });
 
   document.getElementById("photoInput").onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    const file = e.target.files[0]; if (!file) return;
     toast("عم يرفع الصورة...");
-    try { await withRefresh(() => uploadPhoto(wsId, file)); toast("تم رفع الصورة"); }
+    try { const path = await uploadToStorage("invoices", file); await withRefresh(() => sbInsert("invoice_photos", { workshop_id: wsId, storage_path: path })); toast("تم رفع الصورة"); }
     catch { toast("فشل رفع الصورة"); }
   };
+
+  const editBtn = document.querySelector(`[data-edit-status="${wsId}"]`);
+  if (editBtn) editBtn.onclick = () => { statusEditWorkshopId = wsId; renderTab(); };
+  const cancelStatusBtn = document.getElementById("cancelStatusBtn");
+  if (cancelStatusBtn) cancelStatusBtn.onclick = () => { statusEditWorkshopId = null; renderTab(); };
+  const saveStatusBtn = document.getElementById("saveStatusBtn");
+  if (saveStatusBtn) saveStatusBtn.onclick = async () => {
+    const status = document.getElementById("statusSel").value;
+    const status_note = document.getElementById("statusNoteInput").value.trim();
+    await sbUpdate("workshops", wsId, { status, status_note });
+    await sbInsert("workshop_status_log", { workshop_id: wsId, status, note: status_note });
+    statusEditWorkshopId = null;
+    await loadAll(); renderTab();
+  };
+
   document.getElementById("delWsBtn").onclick = async () => {
     if (!confirm("حذف الورشة نهائياً؟")) return;
     await withRefresh(() => sbDelete("workshops", wsId));
     State.expandedWorkshop = null; renderTab();
   };
+
+  const printOrderBtn = document.querySelector(`[data-print-order="${wsId}"]`);
+  if (printOrderBtn) printOrderBtn.onclick = () => printOrder(w);
+  const printInvoiceBtn = document.querySelector(`[data-print-invoice="${wsId}"]`);
+  if (printInvoiceBtn) printInvoiceBtn.onclick = () => printInvoice(w);
 }
 
-// ---------- تبويب الموردين ----------
+// ---------- كتالوج مودال ----------
+function renderCatalogModal(wsId) {
+  const root = document.getElementById("catalogModalRoot");
+  if (!root) return;
+  root.innerHTML = `<div class="modal-overlay" id="catModalOverlay"><div class="modal-box">
+    <button class="modal-close" id="catModalClose">✕</button>
+    <h3>اختر غرض من الكتالوج</h3>
+    <input class="input" id="catSearch" placeholder="دور باسم الغرض أو المورد..." style="margin:10px 0;">
+    <div id="catList">${catalogListHtml("")}</div>
+  </div></div>`;
+  document.getElementById("catModalClose").onclick = () => { catalogModalWorkshopId = null; renderTab(); };
+  document.getElementById("catModalOverlay").onclick = (e) => { if (e.target.id === "catModalOverlay") { catalogModalWorkshopId = null; renderTab(); } };
+  document.getElementById("catSearch").oninput = (e) => { document.getElementById("catList").innerHTML = catalogListHtml(e.target.value.trim()); bindCatalogClicks(wsId); };
+  bindCatalogClicks(wsId);
+}
+function catalogListHtml(q) {
+  const query = q.toLowerCase();
+  let html = "";
+  State.suppliers.forEach(s => {
+    const items = (s.supplier_items || []).filter(si => !query || si.name.toLowerCase().includes(query) || s.name.toLowerCase().includes(query));
+    if (!items.length) return;
+    html += `<div class="cat-supplier"><b>${escapeHtml(s.name)}</b>` +
+      items.map(si => `<div class="cat-item-row" data-cat-item="${si.id}" data-name="${escapeHtml(si.name)}" data-price="${si.default_price}">
+        <span>${escapeHtml(si.name)}</span><span class="muted">متوفر ${si.qty} · ${Number(si.default_price).toLocaleString()}</span></div>`).join("") + `</div>`;
+  });
+  return html || `<div class="empty">ما في نتائج، جرب كلمة تانية أو ضيف أصناف من تبويب الموردين</div>`;
+}
+function bindCatalogClicks(wsId) {
+  document.querySelectorAll("[data-cat-item]").forEach(row => row.onclick = () => {
+    catalogModalWorkshopId = null;
+    renderTab();
+    document.getElementById("itemName").value = row.dataset.name;
+    document.getElementById("itemPrice").value = row.dataset.price;
+  });
+}
+
+// ---------- طباعة الطلبية / الفاتورة ----------
+function printWindow(title, bodyHtml) {
+  const win = window.open("", "_blank");
+  win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${title}</title>
+  <style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#152238;} h1{font-size:18px;} table{width:100%;border-collapse:collapse;margin-top:10px;} td,th{border:1px solid #ccc;padding:8px;text-align:right;font-size:13px;} .muted{color:#666;font-size:12px;}</style>
+  </head><body>${bodyHtml}<script>window.print()<\/script></body></html>`);
+  win.document.close();
+}
+function printOrder(w) {
+  const groups = {};
+  (w.items || []).forEach(i => { const d = (i.created_at || "").slice(0, 10); (groups[d] = groups[d] || []).push(i); });
+  const dates = Object.keys(groups).sort();
+  let body = `<h1>طلبية أغراض - ${escapeHtml(State.account.display_name || State.account.username)}</h1>
+    <p class="muted">لصالح ورشة: ${escapeHtml(wsLabel(w))} · تاريخ الطباعة: ${fmtDT(nowISO())}</p>`;
+  dates.forEach((d, idx) => {
+    body += `<h3>طلبية ${idx + 1} - بتاريخ ${d}</h3><table><tr><th>الغرض</th><th>العدد</th></tr>`;
+    groups[d].forEach(i => { body += `<tr><td>${escapeHtml(i.name)}</td><td>${i.qty}</td></tr>`; });
+    body += `</table>`;
+  });
+  if (!dates.length) body += `<p>ما في أغراض مسجلة بعد.</p>`;
+  printWindow("طلبية أغراض", body);
+}
+function printInvoice(w) {
+  const { cost, paid, balance } = calcTotals(w);
+  let body = `<h1>فاتورة - ${escapeHtml(wsLabel(w))}</h1>
+    <p class="muted">${escapeHtml(State.account.display_name || State.account.username)} · تاريخ الطباعة: ${fmtDT(nowISO())}</p>
+    <table><tr><th>البند</th><th>القيمة</th></tr>
+    <tr><td>إجمالي الأغراض والأجرة</td><td>${curLine(cost)}</td></tr>
+    <tr><td>المدفوع</td><td>${curLine(paid)}</td></tr>
+    <tr><td>الباقي</td><td>${curLine(balance)}</td></tr></table>
+    <h3 style="margin-top:20px;">تفاصيل الأغراض</h3>
+    <table><tr><th>الغرض</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr>
+    ${(w.items || []).map(i => `<tr><td>${escapeHtml(i.name)}</td><td>${i.qty}</td><td>${Number(i.unit_price).toLocaleString()} ${CUR_LABEL[i.currency || "SYP"]}</td><td>${(i.qty * i.unit_price).toLocaleString()} ${CUR_LABEL[i.currency || "SYP"]}</td></tr>`).join("")}
+    </table>`;
+  printWindow("فاتورة", body);
+}
+
+// ============ تبويب الموردين ============
 function renderSuppliersTab(c) {
-  c.innerHTML = `
-    <div class="card" style="margin-bottom:14px;">
+  c.innerHTML = `<div class="card" style="margin-bottom:14px;">
       <label class="field"><span class="field-label">اسم المورد / المحل</span><input class="input" id="supName"></label>
-      <label class="field"><span class="field-label">رقم التواصل</span><input class="input" id="supPhone" dir="ltr"></label>
+      <div class="grid2">
+        <label class="field"><span class="field-label">جوال 1</span><input class="input" id="supPhone1" dir="ltr"></label>
+        <label class="field"><span class="field-label">جوال 2 (اختياري)</span><input class="input" id="supPhone2" dir="ltr"></label>
+      </div>
       <button class="btn btn-amber" id="addSupBtn">+ إضافة مورد</button>
     </div>
-    ${State.suppliers.map(s => supplierCard(s)).join("") || `<div class="empty">ما في موردين مسجلين بعد</div>`}
-  `;
+    ${State.suppliers.map(s => supplierCard(s)).join("") || `<div class="empty">ما في موردين مسجلين بعد</div>`}`;
   document.getElementById("addSupBtn").onclick = async () => {
     const name = document.getElementById("supName").value.trim();
     if (!name) return;
-    await withRefresh(() => sbInsert("suppliers", { account_id: State.account.id, name, phone: document.getElementById("supPhone").value.trim() }));
+    await withRefresh(() => sbInsert("suppliers", { account_id: State.account.id, name, phone: document.getElementById("supPhone1").value.trim(), phone2: document.getElementById("supPhone2").value.trim() }));
   };
   State.suppliers.forEach(s => {
     const addBtn = document.getElementById(`addCatalog_${s.id}`);
     if (addBtn) addBtn.onclick = async () => {
       const name = document.getElementById(`ciName_${s.id}`).value.trim();
       if (!name) return;
-      const qty = Number(document.getElementById(`ciQty_${s.id}`).value || 0);
-      const price = Number(document.getElementById(`ciPrice_${s.id}`).value || 0);
-      await withRefresh(() => sbInsert("supplier_items", { supplier_id: s.id, name, qty, default_price: price }));
+      await withRefresh(() => sbInsert("supplier_items", { supplier_id: s.id, name, qty: Number(document.getElementById(`ciQty_${s.id}`).value || 0), default_price: Number(document.getElementById(`ciPrice_${s.id}`).value || 0) }));
     };
     (s.supplier_items || []).forEach(si => {
-      const delBtn = document.getElementById(`delCi_${si.id}`);
-      if (delBtn) delBtn.onclick = async () => { await withRefresh(() => sbDelete("supplier_items", si.id)); };
-      const qtyInput = document.getElementById(`ciQtyEdit_${si.id}`);
-      if (qtyInput) qtyInput.onchange = async () => { await withRefresh(() => sbUpdate("supplier_items", si.id, { qty: Number(qtyInput.value || 0) })); };
+      const delBtn = document.getElementById(`delCi_${si.id}`); if (delBtn) delBtn.onclick = async () => { await withRefresh(() => sbDelete("supplier_items", si.id)); };
+      const qtyInput = document.getElementById(`ciQtyEdit_${si.id}`); if (qtyInput) qtyInput.onchange = async () => { await withRefresh(() => sbUpdate("supplier_items", si.id, { qty: Number(qtyInput.value || 0) })); };
     });
-    const delSupBtn = document.getElementById(`delSup_${s.id}`);
-    if (delSupBtn) delSupBtn.onclick = async () => { if (confirm("حذف المورد؟")) await withRefresh(() => sbDelete("suppliers", s.id)); };
+    const delSupBtn = document.getElementById(`delSup_${s.id}`); if (delSupBtn) delSupBtn.onclick = async () => { if (confirm("حذف المورد؟")) await withRefresh(() => sbDelete("suppliers", s.id)); };
   });
 }
 function supplierCard(s) {
   return `<div class="card" style="margin-bottom:12px;">
     <div class="row" style="justify-content:space-between;">
-      <div><b>${escapeHtml(s.name)}</b> ${s.phone ? `<span class="muted">· ${escapeHtml(s.phone)}</span>` : ""}</div>
+      <div><b>${escapeHtml(s.name)}</b><br><span class="muted">${escapeHtml(s.phone || "")} ${s.phone2 ? "· " + escapeHtml(s.phone2) : ""}</span></div>
       <button class="btn btn-sm btn-danger" id="delSup_${s.id}">✕</button>
     </div>
     <div class="divider">
       <div class="section-title">🧾 كتالوج البضاعة</div>
       ${(s.supplier_items || []).map(si => `<div class="row-item">
         <div>${escapeHtml(si.name)} <span class="muted">· ${Number(si.default_price).toLocaleString()} ل.وحدة</span></div>
-        <div class="row">
-          <span class="muted">الكمية:</span>
-          <input class="input" id="ciQtyEdit_${si.id}" type="number" value="${si.qty}" style="width:60px;padding:4px 6px;">
-          <button class="btn btn-sm btn-danger" id="delCi_${si.id}">✕</button>
-        </div></div>`).join("") || `<div class="muted" style="padding:4px 0;">ما في أصناف بعد</div>`}
+        <div class="row"><span class="muted">الكمية:</span><input class="input" id="ciQtyEdit_${si.id}" type="number" value="${si.qty}" style="width:60px;padding:4px 6px;">
+          <button class="btn btn-sm btn-danger" id="delCi_${si.id}">✕</button></div></div>`).join("") || `<div class="muted" style="padding:4px 0;">ما في أصناف بعد</div>`}
       <div class="row" style="margin-top:8px;">
-        <input class="input" id="ciName_${s.id}" placeholder="اسم الصنف" style="flex:1;min-width:90px;">
-        <input class="input" id="ciQty_${s.id}" type="number" placeholder="الكمية" style="width:70px;">
-        <input class="input" id="ciPrice_${s.id}" type="number" placeholder="السعر" style="width:80px;">
+        <input class="input" id="ciName_${s.id}" placeholder="اسم الصنف" style="flex:1;min-width:80px;">
+        <input class="input" id="ciQty_${s.id}" type="number" placeholder="الكمية" style="width:65px;">
+        <input class="input" id="ciPrice_${s.id}" type="number" placeholder="السعر" style="width:75px;">
         <button class="btn btn-ghost" id="addCatalog_${s.id}">+</button>
       </div>
-    </div>
-  </div>`;
+    </div></div>`;
 }
 
-// ---------- تبويب العمال ----------
+// ============ تبويب العمال ============
 function renderWorkersTab(c) {
-  c.innerHTML = `
-    <div class="card" style="margin-bottom:14px;">
+  c.innerHTML = `<div class="card" style="margin-bottom:14px;">
       <label class="field"><span class="field-label">اسم العامل</span><input class="input" id="wkName"></label>
-      <label class="field"><span class="field-label">رقم الجوال (اختياري)</span><input class="input" id="wkPhone" dir="ltr"></label>
+      <div class="grid2">
+        <label class="field"><span class="field-label">جوال 1</span><input class="input" id="wkPhone1" dir="ltr"></label>
+        <label class="field"><span class="field-label">جوال 2 (اختياري)</span><input class="input" id="wkPhone2" dir="ltr"></label>
+      </div>
+      <label class="field"><span class="field-label">الراتب الأسبوعي (ل.س)</span><input class="input" id="wkSalary" type="number"></label>
       <button class="btn btn-amber" id="addWkBtn">+ إضافة عامل</button>
     </div>
-    ${State.workers.map(wk => `<div class="card" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-      <div><b>${escapeHtml(wk.name)}</b> ${wk.phone ? `<div class="muted">${escapeHtml(wk.phone)}</div>` : ""}</div>
-      <button class="btn btn-sm btn-danger" id="delWk_${wk.id}">✕</button>
-    </div>`).join("") || `<div class="empty">ما في عمال مسجلين بعد</div>`}
-  `;
+    ${State.workers.map(wk => `<div class="card" style="margin-bottom:8px;">
+      <div class="row" style="justify-content:space-between;">
+        <div><b>${escapeHtml(wk.name)}</b><br><span class="muted">${escapeHtml(wk.phone || "")} ${wk.phone2 ? "· " + escapeHtml(wk.phone2) : ""}</span><br>
+        <span class="muted">راتب أسبوعي: ${Number(wk.weekly_salary || 0).toLocaleString()} ل.س</span></div>
+        <button class="btn btn-sm btn-danger" id="delWk_${wk.id}">✕</button>
+      </div></div>`).join("") || `<div class="empty">ما في عمال مسجلين بعد</div>`}`;
   document.getElementById("addWkBtn").onclick = async () => {
     const name = document.getElementById("wkName").value.trim();
     if (!name) return;
-    await withRefresh(() => sbInsert("workers", { account_id: State.account.id, name, phone: document.getElementById("wkPhone").value.trim() }));
+    await withRefresh(() => sbInsert("workers", { account_id: State.account.id, name, phone: document.getElementById("wkPhone1").value.trim(), phone2: document.getElementById("wkPhone2").value.trim(), weekly_salary: Number(document.getElementById("wkSalary").value || 0) }));
   };
-  State.workers.forEach(wk => {
-    const b = document.getElementById(`delWk_${wk.id}`);
-    if (b) b.onclick = async () => { if (confirm("حذف العامل؟")) await withRefresh(() => sbDelete("workers", wk.id)); };
-  });
+  State.workers.forEach(wk => { const b = document.getElementById(`delWk_${wk.id}`); if (b) b.onclick = async () => { if (confirm("حذف العامل؟")) await withRefresh(() => sbDelete("workers", wk.id)); }; });
 }
 
-// ---------- تبويب دفتر اليومية ----------
-let journalDraft = { date: todayISO(), workshopId: "", statuses: {} };
+// ============ تبويب دفتر اليومية ============
+let journalDate = todayISO();
+let journalEntries = {}; // workerId -> {workshopId, status}
 function renderJournalTab(c) {
   const grouped = {};
   State.journal.forEach(j => { (grouped[j.entry_date] = grouped[j.entry_date] || []).push(j); });
@@ -544,73 +654,129 @@ function renderJournalTab(c) {
 
   c.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
-      <div class="grid2">
-        <label class="field"><span class="field-label">التاريخ</span><input class="input" type="date" id="jDate" value="${journalDraft.date}"></label>
-        <label class="field"><span class="field-label">الورشة</span>
-          <select class="input" id="jWorkshop">
-            <option value="">— غير محدد —</option>
-            ${State.workshops.map(w => `<option value="${w.id}" ${journalDraft.workshopId === w.id ? "selected" : ""}>${escapeHtml(w.name)}</option>`).join("")}
-          </select></label>
-      </div>
-      <div class="section-title" style="margin-top:4px;">دوّن حضور العمال (دوس حاضر أو غايب لكل واحد)</div>
-      ${State.workers.length === 0 ? `<div class="muted">ضيف عمال أول من تبويب "العمال"</div>` : State.workers.map(wk => `
-        <div class="worker-row">
-          <span>${escapeHtml(wk.name)}</span>
+      <label class="field"><span class="field-label">التاريخ</span><input class="input" type="date" id="jDate" value="${journalDate}"></label>
+      <div class="section-title">حضور اليوم - حدد الورشة والحالة لكل عامل</div>
+      ${State.workers.length === 0 ? `<div class="muted">ضيف عمال أول من تبويب "العمال"</div>` : State.workers.map(wk => {
+        const e = journalEntries[wk.id] || {};
+        return `<div class="worker-row">
+          <b>${escapeHtml(wk.name)}</b>
+          <select class="input" data-worker-ws="${wk.id}" style="width:140px;">
+            <option value="">— بدون ورشة —</option>
+            ${State.workshops.map(w => `<option value="${w.id}" ${e.workshopId === w.id ? "selected" : ""}>${escapeHtml(wsLabel(w))}</option>`).join("")}
+          </select>
           <div class="toggle-group">
-            <button class="toggle-btn ${journalDraft.statuses[wk.id] === "present" ? "on-present" : ""}" data-worker="${wk.id}" data-status="present">حاضر</button>
-            <button class="toggle-btn ${journalDraft.statuses[wk.id] === "absent" ? "on-absent" : ""}" data-worker="${wk.id}" data-status="absent">غايب</button>
-          </div>
-        </div>`).join("")}
+            <button class="toggle-btn ${e.status === "present" ? "on-present" : ""}" data-worker-status="${wk.id}" data-val="present">حاضر</button>
+            <button class="toggle-btn ${e.status === "absent" ? "on-absent" : ""}" data-worker-status="${wk.id}" data-val="absent">غايب</button>
+          </div></div>`;
+      }).join("")}
       <button class="btn btn-amber" id="saveJournalBtn" style="margin-top:12px;">💾 حفظ اليومية</button>
     </div>
-
-    ${dates.map(date => `<div style="margin-bottom:16px;">
-      <div style="font-weight:800;margin-bottom:6px;">${date}</div>
-      <div class="card">
-        ${grouped[date].map(j => `<div class="row-item">
-          <div><b>${escapeHtml(j.workers?.name || "")}</b>
+    ${dates.map(date => `<div style="margin-bottom:16px;"><div style="font-weight:800;margin-bottom:6px;">${date}</div><div class="card">
+        ${grouped[date].map(j => `<div class="row-item"><div><b>${escapeHtml(j.workers?.name || "")}</b>
             <span class="badge" style="${j.present ? "background:var(--successBg);color:var(--success);" : "background:var(--dangerBg);color:var(--danger);"}">${j.present ? "حاضر" : "غايب"}</span>
-            ${j.workshops?.name ? `<span class="muted">· ${escapeHtml(j.workshops.name)}</span>` : ""}</div>
-          <button class="btn btn-sm btn-danger" data-del-journal="${j.id}">✕</button>
-        </div>`).join("")}
-      </div></div>`).join("") || `<div class="empty">ما في تسجيلات يومية بعد</div>`}
-  `;
-  document.getElementById("jDate").onchange = (e) => { journalDraft.date = e.target.value; };
-  document.getElementById("jWorkshop").onchange = (e) => { journalDraft.workshopId = e.target.value; };
-  document.querySelectorAll("[data-worker]").forEach(b => b.onclick = () => {
-    const wid = b.dataset.worker, status = b.dataset.status;
-    journalDraft.statuses[wid] = journalDraft.statuses[wid] === status ? undefined : status;
+            ${j.workshops ? `<span class="muted">· ${escapeHtml((j.workshops.client_name && j.workshops.client_name.trim()) || j.workshops.name)}</span>` : ""}</div>
+          <button class="btn btn-sm btn-danger" data-del-journal="${j.id}">✕</button></div>`).join("")}
+      </div></div>`).join("") || `<div class="empty">ما في تسجيلات يومية بعد</div>`}`;
+
+  document.getElementById("jDate").onchange = (e) => { journalDate = e.target.value; };
+  document.querySelectorAll("[data-worker-ws]").forEach(sel => sel.onchange = () => { const wid = sel.dataset.workerWs; journalEntries[wid] = { ...(journalEntries[wid] || {}), workshopId: sel.value }; });
+  document.querySelectorAll("[data-worker-status]").forEach(b => b.onclick = () => {
+    const wid = b.dataset.workerStatus, val = b.dataset.val;
+    const cur = journalEntries[wid] || {};
+    journalEntries[wid] = { ...cur, status: cur.status === val ? undefined : val };
     renderTab();
   });
   document.getElementById("saveJournalBtn").onclick = async () => {
-    const entries = Object.entries(journalDraft.statuses).filter(([, v]) => v);
+    const entries = Object.entries(journalEntries).filter(([, v]) => v.status);
     if (!entries.length) return toast("حدد حالة عامل واحد ع الأقل");
     await withRefresh(async () => {
-      for (const [workerId, status] of entries) {
-        await sbInsert("journal_entries", {
-          account_id: State.account.id, worker_id: workerId,
-          workshop_id: journalDraft.workshopId || null,
-          entry_date: journalDraft.date, present: status === "present",
-        });
+      for (const [workerId, v] of entries) {
+        await sbInsert("journal_entries", { account_id: State.account.id, worker_id: workerId, workshop_id: v.workshopId || null, entry_date: journalDate, present: v.status === "present" });
       }
     });
-    journalDraft.statuses = {};
+    journalEntries = {};
     toast("تم حفظ اليومية");
   };
   document.querySelectorAll("[data-del-journal]").forEach(b => b.onclick = async () => { await withRefresh(() => sbDelete("journal_entries", b.dataset.delJournal)); });
 }
 
-// ---------- تبويب الإحصائيات ----------
-function withinDays(dateStr, days) {
-  const diff = (new Date() - new Date(dateStr)) / 86400000;
-  return diff >= 0 && diff <= days;
+// ============ تبويب الرواتب ============
+function renderSalariesTab(c) {
+  const isThursday = new Date().getDay() === 4;
+  c.innerHTML = `
+    ${isThursday ? `<div class="banner">📅 اليوم الخميس - موعد صرف الرواتب المعتاد</div>` : ""}
+    ${State.workers.map(wk => {
+      const paid = State.salaryPayments.filter(p => p.worker_id === wk.id).reduce((s, p) => s + Number(p.amount), 0);
+      return `<div class="card" style="margin-bottom:12px;">
+        <div class="row" style="justify-content:space-between;">
+          <b>${escapeHtml(wk.name)}</b>
+          <span class="muted">الراتب: <input class="input" id="salEdit_${wk.id}" type="number" value="${wk.weekly_salary || 0}" style="width:90px;display:inline-block;padding:4px 6px;"> ل.س/أسبوع</span>
+        </div>
+        <div class="muted" style="margin:6px 0;">إجمالي المدفوع: ${paid.toLocaleString()} ل.س</div>
+        <div class="row">
+          <input type="number" class="input" id="payAmt_${wk.id}" placeholder="المبلغ" style="width:90px;">
+          <input type="date" class="input" id="payDate_${wk.id}" value="${todayISO()}" style="width:130px;">
+          <input class="input" id="payNote_${wk.id}" placeholder="ملاحظة (كامل/جزء)" style="flex:1;min-width:90px;">
+          <button class="btn btn-ghost" id="paySalBtn_${wk.id}">دفع</button>
+        </div>
+        ${State.salaryPayments.filter(p => p.worker_id === wk.id).slice(0, 5).map(p => `<div class="row-item"><span>${p.amount.toLocaleString()} ل.س · ${p.pay_date} ${p.note ? "- " + escapeHtml(p.note) : ""}</span>
+          <button class="btn btn-sm btn-danger" data-del-salary="${p.id}">✕</button></div>`).join("")}
+      </div>`;
+    }).join("") || `<div class="empty">ضيف عمال أول من تبويب "العمال"</div>`}`;
+
+  State.workers.forEach(wk => {
+    const salEdit = document.getElementById(`salEdit_${wk.id}`);
+    if (salEdit) salEdit.onchange = async () => { await withRefresh(() => sbUpdate("workers", wk.id, { weekly_salary: Number(salEdit.value || 0) })); };
+    const payBtn = document.getElementById(`paySalBtn_${wk.id}`);
+    if (payBtn) payBtn.onclick = async () => {
+      const amount = Number(document.getElementById(`payAmt_${wk.id}`).value || 0);
+      if (!amount) return;
+      await withRefresh(() => sbInsert("salary_payments", { account_id: State.account.id, worker_id: wk.id, amount, pay_date: document.getElementById(`payDate_${wk.id}`).value, note: document.getElementById(`payNote_${wk.id}`).value.trim() }));
+    };
+  });
+  document.querySelectorAll("[data-del-salary]").forEach(b => b.onclick = async () => { await withRefresh(() => sbDelete("salary_payments", b.dataset.delSalary)); });
 }
+
+// ============ تبويب المصاريف ============
+function renderExpensesTab(c) {
+  c.innerHTML = `<div class="card" style="margin-bottom:14px;">
+      <label class="field"><span class="field-label">الوصف</span><input class="input" id="expDesc" placeholder="مثلاً: بنزين، تلج، اجار تأسيس"></label>
+      <div class="grid2">
+        <label class="field"><span class="field-label">المبلغ</span><input class="input" id="expAmount" type="number"></label>
+        <label class="field"><span class="field-label">العملة</span><select class="input" id="expCurrency">${CURRENCIES.map(c => `<option value="${c}">${CUR_LABEL[c]}</option>`).join("")}</select></label>
+      </div>
+      <label class="field"><span class="field-label">مرتبط بورشة؟ (اختياري)</span>
+        <select class="input" id="expWorkshop"><option value="">— مصروف عام —</option>${State.workshops.map(w => `<option value="${w.id}">${escapeHtml(wsLabel(w))}</option>`).join("")}</select></label>
+      <label class="field"><span class="field-label">التاريخ</span><input class="input" type="date" id="expDate" value="${todayISO()}"></label>
+      <button class="btn btn-amber" id="addExpBtn">+ إضافة مصروف</button>
+    </div>
+    ${State.expenses.map(e => `<div class="card" style="margin-bottom:8px;"><div class="row-item" style="border:none;padding:0;">
+        <div><b>${escapeHtml(e.description)}</b><br><span class="muted">${e.expense_date} ${e.workshops ? "· " + escapeHtml((e.workshops.client_name && e.workshops.client_name.trim()) || e.workshops.name) : "· مصروف عام"}</span></div>
+        <div class="row"><b>${Number(e.amount).toLocaleString()} ${CUR_LABEL[e.currency || "SYP"]}</b><button class="btn btn-sm btn-danger" data-del-exp="${e.id}">✕</button></div>
+      </div></div>`).join("") || `<div class="empty">ما في مصاريف مسجلة بعد</div>`}`;
+  document.getElementById("addExpBtn").onclick = async () => {
+    const description = document.getElementById("expDesc").value.trim();
+    const amount = Number(document.getElementById("expAmount").value || 0);
+    if (!description || !amount) return;
+    await withRefresh(() => sbInsert("expenses", { account_id: State.account.id, description, amount, currency: document.getElementById("expCurrency").value, workshop_id: document.getElementById("expWorkshop").value || null, expense_date: document.getElementById("expDate").value }));
+  };
+  document.querySelectorAll("[data-del-exp]").forEach(b => b.onclick = async () => { await withRefresh(() => sbDelete("expenses", b.dataset.delExp)); });
+}
+
+// ============ تبويب الإحصائيات ============
+function withinDays(dateStr, days) { const diff = (new Date() - new Date(dateStr)) / 86400000; return diff >= 0 && diff <= days; }
 function renderStatsTab(c) {
   const period = State.statsPeriod;
   const wIn = State.workshops.filter(w => withinDays(w.date_created, period));
   const jIn = State.journal.filter(j => withinDays(j.entry_date, period));
-  let totalCost = 0, totalPaid = 0, unpaidItems = 0;
-  State.workshops.forEach(w => { const t = calcTotals(w); totalCost += t.cost; totalPaid += t.paid; unpaidItems += (w.items || []).filter(i => !i.paid).length; });
+  const expIn = State.expenses.filter(e => withinDays(e.expense_date, period));
+
+  let totalCost = { SYP: 0, USD: 0 }, totalPaid = { SYP: 0, USD: 0 }, unpaidItems = 0;
+  State.workshops.forEach(w => { const t = calcTotals(w); totalCost.SYP += t.cost.SYP; totalCost.USD += t.cost.USD; totalPaid.SYP += t.paid.SYP; totalPaid.USD += t.paid.USD; unpaidItems += (w.items || []).filter(i => !i.paid).length; });
+  const totalBalance = { SYP: totalCost.SYP - totalPaid.SYP, USD: totalCost.USD - totalPaid.USD };
+  const expTotal = { SYP: 0, USD: 0 }; expIn.forEach(e => { expTotal[e.currency || "SYP"] += Number(e.amount); });
+  const salariesPaid = State.salaryPayments.filter(p => withinDays(p.pay_date, period)).reduce((s, p) => s + Number(p.amount), 0);
+
   const workerStats = {};
   jIn.forEach(j => { const n = j.workers?.name || "—"; workerStats[n] = workerStats[n] || { present: 0, absent: 0 }; j.present ? workerStats[n].present++ : workerStats[n].absent++; });
 
@@ -622,51 +788,38 @@ function renderStatsTab(c) {
     <div class="grid2" style="margin-bottom:16px;">
       <div class="card"><div class="muted">ورشات جديدة</div><div style="font-size:22px;font-weight:800;">${wIn.length}</div></div>
       <div class="card"><div class="muted">إجمالي الورشات</div><div style="font-size:22px;font-weight:800;">${State.workshops.length}</div></div>
-      <div class="card"><div class="muted">إجمالي الكلفة</div><div style="font-size:18px;font-weight:800;">${totalCost.toLocaleString()}</div></div>
-      <div class="card"><div class="muted">إجمالي المدفوع</div><div style="font-size:18px;font-weight:800;color:var(--success);">${totalPaid.toLocaleString()}</div></div>
-      <div class="card"><div class="muted">الباقي (الكل)</div><div style="font-size:18px;font-weight:800;color:var(--danger);">${(totalCost - totalPaid).toLocaleString()}</div></div>
+      <div class="card"><div class="muted">إجمالي الكلفة</div><div style="font-size:15px;font-weight:800;">${curLine(totalCost)}</div></div>
+      <div class="card"><div class="muted">إجمالي المدفوع</div><div style="font-size:15px;font-weight:800;color:var(--success);">${curLine(totalPaid)}</div></div>
+      <div class="card"><div class="muted">الباقي (الكل)</div><div style="font-size:15px;font-weight:800;color:var(--danger);">${curLine(totalBalance)}</div></div>
       <div class="card"><div class="muted">أغراض غير مدفوعة</div><div style="font-size:18px;font-weight:800;">${unpaidItems}</div></div>
+      <div class="card"><div class="muted">مصاريف بالفترة</div><div style="font-size:15px;font-weight:800;">${curLine(expTotal)}</div></div>
+      <div class="card"><div class="muted">رواتب مدفوعة بالفترة</div><div style="font-size:15px;font-weight:800;">${salariesPaid.toLocaleString()} ل.س</div></div>
     </div>
     <div class="section-title">👷 دوام العمال (${period === 7 ? "هالأسبوع" : "هالشهر"})</div>
     <div class="card" style="margin-bottom:16px;">
-      ${Object.keys(workerStats).length === 0 ? `<div class="muted">ما في تسجيلات بهالفترة</div>` :
-      Object.entries(workerStats).map(([name, s]) => `<div class="row-item"><b>${escapeHtml(name)}</b>
-        <span><span style="color:var(--success);">${s.present} حاضر</span> · <span style="color:var(--danger);">${s.absent} غايب</span></span></div>`).join("")}
+      ${Object.keys(workerStats).length === 0 ? `<div class="muted">ما في تسجيلات بهالفترة</div>` : Object.entries(workerStats).map(([name, s]) => `<div class="row-item"><b>${escapeHtml(name)}</b><span><span style="color:var(--success);">${s.present} حاضر</span> · <span style="color:var(--danger);">${s.absent} غايب</span></span></div>`).join("")}
     </div>
     <div class="section-title">🔧 حالة الورشات</div>
     <div class="card">
-      ${State.workshops.map(w => { const t = calcTotals(w); return `<div class="row-item">${escapeHtml(w.name)}
-        <span style="color:${t.balance > 0 ? "var(--danger)" : "var(--success)"};">${t.balance > 0 ? "باقي " + t.balance.toLocaleString() : "مسدد بالكامل"}</span></div>`; }).join("") || `<div class="muted">ما في ورشات بعد</div>`}
+      ${State.workshops.map(w => { const t = calcTotals(w); const owe = t.balance.SYP > 0 || t.balance.USD > 0; return `<div class="row-item">${escapeHtml(wsLabel(w))}<span style="color:${owe ? "var(--danger)" : "var(--success)"};">${owe ? "باقي " + curLine(t.balance) : "مسدد بالكامل"}</span></div>`; }).join("") || `<div class="muted">ما في ورشات بعد</div>`}
     </div>`;
   document.querySelectorAll("[data-period]").forEach(b => b.onclick = () => { State.statsPeriod = Number(b.dataset.period); renderTab(); });
 }
 
-// ---------- تبويب الإعدادات ----------
+// ============ تبويب الإعدادات ============
 function renderSettingsTab(c) {
   c.innerHTML = `<div class="card">
-    <label class="field"><span class="field-label">اسم الورشة (يظهر بأعلى التطبيق)</span>
-      <input class="input" id="setDisplay" value="${escapeHtml(State.account.display_name || "")}"></label>
-    <label class="field"><span class="field-label">اسم المستخدم</span>
-      <input class="input" id="setUsername" value="${escapeHtml(State.account.username)}" dir="ltr"></label>
-    <label class="field"><span class="field-label">كلمة سر جديدة (اتركها فاضية إذا ما بدك تغيرها)</span>
-      <input class="input" id="setPassword" type="password" dir="ltr"></label>
+    <label class="field"><span class="field-label">اسم الورشة (يظهر بأعلى التطبيق)</span><input class="input" id="setDisplay" value="${escapeHtml(State.account.display_name || "")}"></label>
+    <label class="field"><span class="field-label">اسم المستخدم</span><input class="input" id="setUsername" value="${escapeHtml(State.account.username)}" dir="ltr"></label>
+    <label class="field"><span class="field-label">كلمة سر جديدة (اتركها فاضية إذا ما بدك تغيرها)</span><input class="input" id="setPassword" type="password" dir="ltr"></label>
     <button class="btn btn-amber" id="saveSettingsBtn">💾 حفظ</button>
     <p class="muted" style="margin-top:10px;">اسم المستخدم وكلمة السر يلي هون هني يلي بتفتح فيهم التطبيق من أي جهاز.</p>
   </div>`;
   document.getElementById("saveSettingsBtn").onclick = async () => {
-    const body = {
-      display_name: document.getElementById("setDisplay").value.trim(),
-      username: document.getElementById("setUsername").value.trim(),
-    };
-    const pw = document.getElementById("setPassword").value;
-    if (pw) body.password = pw;
-    try {
-      const updated = await sbUpdate("accounts", State.account.id, body);
-      State.account = updated[0];
-      await rememberAccount(State.account);
-      toast("تم الحفظ");
-      renderApp();
-    } catch { toast("صار خطأ، جرب اسم مستخدم تاني"); }
+    const body = { display_name: document.getElementById("setDisplay").value.trim(), username: document.getElementById("setUsername").value.trim() };
+    const pw = document.getElementById("setPassword").value; if (pw) body.password = pw;
+    try { const updated = await sbUpdate("accounts", State.account.id, body); State.account = updated[0]; await rememberAccount(State.account); toast("تم الحفظ"); renderApp(); }
+    catch { toast("صار خطأ، جرب اسم مستخدم تاني"); }
   };
 }
 
